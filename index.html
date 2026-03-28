@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Undertow - Global Sewage Network Mapping</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-secondary: #111827;
+            --bg-card: rgba(17, 24, 39, 0.85);
+            --border: rgba(56, 189, 148, 0.15);
+            --accent: #38bd94;
+            --accent-dim: rgba(56, 189, 148, 0.3);
+            --accent-glow: rgba(56, 189, 148, 0.15);
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-dim: #64748b;
+            --sewage-brown: #8B6914;
+            --sewage-green: #2d8659;
+            --water-blue: #3b82f6;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #globe-container {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 1;
+        }
+
+        /* ===== HEADER ===== */
+        .header {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            z-index: 100;
+            padding: 20px 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: linear-gradient(180deg, rgba(10,14,23,0.95) 0%, rgba(10,14,23,0) 100%);
+            pointer-events: none;
+        }
+
+        .header > * { pointer-events: auto; }
+
+        .logo-section {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .logo-icon {
+            width: 42px; height: 42px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--accent) 0%, var(--sewage-green) 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        .logo-text h1 {
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, var(--accent) 0%, #6ee7b7 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .logo-text span {
+            font-size: 11px;
+            color: var(--text-dim);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-weight: 500;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header-btn {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: 'Inter', sans-serif;
+            cursor: pointer;
+            transition: all 0.2s;
+            backdrop-filter: blur(12px);
+        }
+
+        .header-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            box-shadow: 0 0 15px var(--accent-glow);
+        }
+
+        .header-btn.active {
+            background: var(--accent-dim);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        /* ===== STATS BAR ===== */
+        .stats-bar {
+            position: fixed;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            display: flex;
+            gap: 2px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 4px;
+            backdrop-filter: blur(16px);
+        }
+
+        .stat-item {
+            padding: 10px 20px;
+            text-align: center;
+            border-radius: 8px;
+            transition: background 0.2s;
+            cursor: default;
+            min-width: 130px;
+        }
+
+        .stat-item:hover {
+            background: rgba(56, 189, 148, 0.05);
+        }
+
+        .stat-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--accent);
+            line-height: 1.2;
+        }
+
+        .stat-label {
+            font-size: 10px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-top: 2px;
+        }
+
+        .stat-divider {
+            width: 1px;
+            background: var(--border);
+            margin: 6px 0;
+        }
+
+        /* ===== SIDE PANEL ===== */
+        .side-panel {
+            position: fixed;
+            top: 140px;
+            left: 24px;
+            z-index: 100;
+            width: 320px;
+            max-height: calc(100vh - 180px);
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .side-panel::-webkit-scrollbar { width: 4px; }
+        .side-panel::-webkit-scrollbar-track { background: transparent; }
+        .side-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+        .panel-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 18px;
+            backdrop-filter: blur(16px);
+        }
+
+        .panel-card h3 {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-dim);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel-card h3 .icon { font-size: 14px; }
+
+        /* Legend */
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 0;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .legend-dot {
+            width: 10px; height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .legend-line {
+            width: 20px; height: 2px;
+            border-radius: 1px;
+            flex-shrink: 0;
+        }
+
+        /* Coverage bars */
+        .coverage-item {
+            margin-bottom: 12px;
+        }
+
+        .coverage-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            margin-bottom: 5px;
+        }
+
+        .coverage-header span:first-child { color: var(--text-secondary); }
+        .coverage-header span:last-child {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent);
+            font-weight: 500;
+        }
+
+        .coverage-bar {
+            height: 4px;
+            background: rgba(56, 189, 148, 0.1);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .coverage-fill {
+            height: 100%;
+            border-radius: 2px;
+            transition: width 1.5s ease-out;
+        }
+
+        /* Top facilities list */
+        .facility-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(56, 189, 148, 0.06);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .facility-item:last-child { border-bottom: none; }
+
+        .facility-item:hover {
+            padding-left: 6px;
+        }
+
+        .facility-item:hover .facility-name { color: var(--accent); }
+
+        .facility-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .facility-name {
+            font-size: 13px;
+            color: var(--text-primary);
+            transition: color 0.2s;
+        }
+
+        .facility-location {
+            font-size: 11px;
+            color: var(--text-dim);
+        }
+
+        .facility-capacity {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: var(--accent);
+            white-space: nowrap;
+        }
+
+        /* ===== RIGHT INFO PANEL ===== */
+        .info-panel {
+            position: fixed;
+            top: 140px;
+            right: 24px;
+            z-index: 100;
+            width: 300px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            backdrop-filter: blur(16px);
+            display: none;
+        }
+
+        .info-panel.visible { display: block; }
+
+        .info-panel .close-btn {
+            position: absolute;
+            top: 12px; right: 12px;
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            font-size: 18px;
+            cursor: pointer;
+            transition: color 0.2s;
+            line-height: 1;
+        }
+
+        .info-panel .close-btn:hover { color: var(--text-primary); }
+
+        .info-panel h2 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            padding-right: 24px;
+        }
+
+        .info-panel .subtitle {
+            font-size: 12px;
+            color: var(--text-dim);
+            margin-bottom: 16px;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(56, 189, 148, 0.06);
+            font-size: 13px;
+        }
+
+        .info-row:last-child { border-bottom: none; }
+        .info-row .label { color: var(--text-dim); }
+        .info-row .value {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent);
+            font-weight: 500;
+        }
+
+        /* ===== BOTTOM BAR ===== */
+        .bottom-bar {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 10px 20px;
+            backdrop-filter: blur(16px);
+        }
+
+        .layer-toggle {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 6px;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .layer-toggle:hover { background: rgba(56, 189, 148, 0.08); }
+
+        .layer-toggle.active { color: var(--accent); }
+
+        .layer-toggle .toggle-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            border: 1.5px solid currentColor;
+            transition: all 0.2s;
+        }
+
+        .layer-toggle.active .toggle-dot {
+            background: currentColor;
+            box-shadow: 0 0 6px currentColor;
+        }
+
+        .bottom-divider {
+            width: 1px; height: 24px;
+            background: var(--border);
+        }
+
+        .rotate-btn {
+            background: none;
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-family: 'Inter', sans-serif;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .rotate-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .rotate-btn.active {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-glow);
+        }
+
+        /* ===== TOOLTIP ===== */
+        .tooltip {
+            position: fixed;
+            z-index: 200;
+            background: rgba(10, 14, 23, 0.95);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 14px;
+            pointer-events: none;
+            display: none;
+            backdrop-filter: blur(12px);
+            max-width: 260px;
+        }
+
+        .tooltip.visible { display: block; }
+
+        .tooltip h4 {
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .tooltip p {
+            font-size: 11px;
+            color: var(--text-dim);
+            line-height: 1.4;
+        }
+
+        .tooltip .tt-stat {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent);
+            font-size: 12px;
+        }
+
+        /* ===== LOADING ===== */
+        .loading-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            background: var(--bg-primary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 24px;
+            transition: opacity 0.8s ease;
+        }
+
+        .loading-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loading-spinner {
+            width: 48px; height: 48px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .loading-text {
+            font-size: 14px;
+            color: var(--text-dim);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .loading-bar {
+            width: 200px; height: 2px;
+            background: var(--border);
+            border-radius: 1px;
+            overflow: hidden;
+        }
+
+        .loading-bar-fill {
+            height: 100%;
+            background: var(--accent);
+            border-radius: 1px;
+            width: 0%;
+            animation: loadBar 2s ease-in-out forwards;
+        }
+
+        @keyframes loadBar {
+            0% { width: 0%; }
+            50% { width: 70%; }
+            100% { width: 100%; }
+        }
+
+        /* ===== PULSE ANIMATION ===== */
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .side-panel { display: none; }
+        }
+
+        @media (max-width: 768px) {
+            .stats-bar { display: none; }
+            .header { padding: 16px; }
+            .bottom-bar {
+                flex-wrap: wrap;
+                justify-content: center;
+                bottom: 12px;
+                padding: 8px 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div class="loading-overlay" id="loading">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">Mapping Global Sewage Networks</div>
+        <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+    </div>
+
+    <!-- Globe Container -->
+    <div id="globe-container"></div>
+
+    <!-- Header -->
+    <header class="header">
+        <div class="logo-section">
+            <div class="logo-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/>
+                    <path d="M2 12h20"/>
+                    <path d="M12 2c2.5 3 4 6.5 4 10s-1.5 7-4 10"/>
+                    <path d="M12 2c-2.5 3-4 6.5-4 10s1.5 7 4 10"/>
+                </svg>
+            </div>
+            <div class="logo-text">
+                <h1>Project Undertow</h1>
+                <span>Global Sewage Infrastructure</span>
+            </div>
+        </div>
+        <div class="header-controls">
+            <button class="header-btn" id="btn-about" onclick="toggleAbout()">About</button>
+            <button class="header-btn" id="btn-data" onclick="toggleDataView()">Data Sources</button>
+        </div>
+    </header>
+
+    <!-- Stats Bar -->
+    <div class="stats-bar">
+        <div class="stat-item">
+            <div class="stat-value" id="stat-plants">0</div>
+            <div class="stat-label">Treatment Plants</div>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+            <div class="stat-value" id="stat-capacity">0</div>
+            <div class="stat-label">Bil. L/Day Capacity</div>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+            <div class="stat-value" id="stat-connections">0</div>
+            <div class="stat-label">Trunk Lines</div>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+            <div class="stat-value" id="stat-coverage">0%</div>
+            <div class="stat-label">Global Coverage</div>
+        </div>
+    </div>
+
+    <!-- Side Panel -->
+    <div class="side-panel">
+        <!-- Legend Card -->
+        <div class="panel-card">
+            <h3><span class="icon">&#9673;</span> Map Legend</h3>
+            <div class="legend-item">
+                <div class="legend-dot" style="background: #38bd94; box-shadow: 0 0 6px #38bd94;"></div>
+                Advanced Treatment (Tertiary)
+            </div>
+            <div class="legend-item">
+                <div class="legend-dot" style="background: #3b82f6; box-shadow: 0 0 6px #3b82f6;"></div>
+                Secondary Treatment
+            </div>
+            <div class="legend-item">
+                <div class="legend-dot" style="background: #f59e0b; box-shadow: 0 0 6px #f59e0b;"></div>
+                Primary Treatment Only
+            </div>
+            <div class="legend-item">
+                <div class="legend-dot" style="background: #ef4444; box-shadow: 0 0 6px #ef4444;"></div>
+                Untreated / Overflow
+            </div>
+            <div class="legend-item">
+                <div class="legend-line" style="background: linear-gradient(90deg, #38bd94, #3b82f6);"></div>
+                Sewer Trunk Lines
+            </div>
+            <div class="legend-item">
+                <div class="legend-line" style="background: linear-gradient(90deg, #f59e0b, #ef4444); opacity: 0.6;"></div>
+                Untreated Discharge Routes
+            </div>
+        </div>
+
+        <!-- Regional Coverage Card -->
+        <div class="panel-card">
+            <h3><span class="icon">&#9638;</span> Sanitation Coverage</h3>
+            <div class="coverage-item">
+                <div class="coverage-header">
+                    <span>Europe</span><span>92%</span>
+                </div>
+                <div class="coverage-bar">
+                    <div class="coverage-fill" style="width: 92%; background: linear-gradient(90deg, #38bd94, #6ee7b7);"></div>
+                </div>
+            </div>
+            <div class="coverage-item">
+                <div class="coverage-header">
+                    <span>North America</span><span>87%</span>
+                </div>
+                <div class="coverage-bar">
+                    <div class="coverage-fill" style="width: 87%; background: linear-gradient(90deg, #38bd94, #6ee7b7);"></div>
+                </div>
+            </div>
+            <div class="coverage-item">
+                <div class="coverage-header">
+                    <span>East Asia</span><span>78%</span>
+                </div>
+                <div class="coverage-bar">
+                    <div class="coverage-fill" style="width: 78%; background: linear-gradient(90deg, #3b82f6, #38bd94);"></div>
+                </div>
+            </div>
+            <div class="coverage-item">
+                <div class="coverage-header">
+                    <span>Latin America</span><span>52%</span>
+                </div>
+                <div class="coverage-bar">
+                    <div class="coverage-fill" style="width: 52%; background: linear-gradient(90deg, #f59e0b, #3b82f6);"></div>
+                </div>
+            </div>
+            <div class="coverage-item">
+                <div class="coverage-header">
+                    <span>South Asia</span><span>38%</span>
+                </div>
+                <div class="coverage-bar">
+                    <div class="coverage-fill" style="width: 38%; background: linear-gradient(90deg, #f59e0b, #ef4444);"></div>
+                </div>
+            </div>
+            <div class="coverage-item">
+                <div class="coverage-header">
+                    <span>Sub-Saharan Africa</span><span>18%</span>
+                </div>
+                <div class="coverage-bar">
+                    <div class="coverage-fill" style="width: 18%; background: linear-gradient(90deg, #ef4444, #dc2626);"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Facilities Card -->
+        <div class="panel-card">
+            <h3><span class="icon">&#9881;</span> Largest Facilities</h3>
+            <div id="top-facilities"></div>
+        </div>
+    </div>
+
+    <!-- Info Panel (right side, shown on click) -->
+    <div class="info-panel" id="info-panel">
+        <button class="close-btn" onclick="closeInfoPanel()">&times;</button>
+        <h2 id="info-name"></h2>
+        <div class="subtitle" id="info-subtitle"></div>
+        <div id="info-rows"></div>
+    </div>
+
+    <!-- Tooltip -->
+    <div class="tooltip" id="tooltip">
+        <h4 id="tt-name"></h4>
+        <p id="tt-desc"></p>
+    </div>
+
+    <!-- Bottom Controls -->
+    <div class="bottom-bar">
+        <div class="layer-toggle active" onclick="toggleLayer(this, 'plants')">
+            <div class="toggle-dot"></div>
+            Treatment Plants
+        </div>
+        <div class="layer-toggle active" onclick="toggleLayer(this, 'lines')">
+            <div class="toggle-dot"></div>
+            Trunk Lines
+        </div>
+        <div class="layer-toggle active" onclick="toggleLayer(this, 'discharge')">
+            <div class="toggle-dot"></div>
+            Discharge Points
+        </div>
+        <div class="layer-toggle" onclick="toggleLayer(this, 'heatmap')">
+            <div class="toggle-dot"></div>
+            Coverage Heatmap
+        </div>
+        <div class="bottom-divider"></div>
+        <button class="rotate-btn active" id="rotate-btn" onclick="toggleRotation()">Auto-Rotate</button>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://unpkg.com/globe.gl@2.27.2/dist/globe.gl.min.js"></script>
+    <script>
+    // ============================================================
+    // DATA: Global Sewage Treatment Plants
+    // ============================================================
+    const treatmentPlants = [
+        // North America
+        { name: "Stickney WRP", city: "Chicago", country: "USA", lat: 41.82, lng: -87.73, capacity: 5700, level: "tertiary", pop_served: 5200000, year: 1930 },
+        { name: "Blue Plains AWTP", city: "Washington D.C.", country: "USA", lat: 38.84, lng: -77.02, capacity: 1460, level: "tertiary", pop_served: 3700000, year: 1938 },
+        { name: "Hyperion WRP", city: "Los Angeles", country: "USA", lat: 33.92, lng: -118.44, capacity: 1500, level: "tertiary", pop_served: 4000000, year: 1950 },
+        { name: "Deer Island", city: "Boston", country: "USA", lat: 42.35, lng: -70.96, capacity: 1270, level: "tertiary", pop_served: 2300000, year: 1995 },
+        { name: "Newtown Creek", city: "New York", country: "USA", lat: 40.73, lng: -73.94, capacity: 1100, level: "secondary", pop_served: 3500000, year: 1967 },
+        { name: "26th Ward", city: "New York", country: "USA", lat: 40.64, lng: -73.86, capacity: 900, level: "secondary", pop_served: 2800000, year: 1944 },
+        { name: "Ashbridges Bay", city: "Toronto", country: "Canada", lat: 43.65, lng: -79.31, capacity: 818, level: "tertiary", pop_served: 1600000, year: 1910 },
+        { name: "Jones Island", city: "Milwaukee", country: "USA", lat: 43.02, lng: -87.89, capacity: 750, level: "tertiary", pop_served: 1100000, year: 1925 },
+        { name: "Iona Island", city: "Vancouver", country: "Canada", lat: 49.22, lng: -123.21, capacity: 600, level: "secondary", pop_served: 1300000, year: 1963 },
+        { name: "Southwest WTP", city: "Philadelphia", country: "USA", lat: 39.90, lng: -75.22, capacity: 890, level: "secondary", pop_served: 1900000, year: 1953 },
+
+        // Europe
+        { name: "Beckton STW", city: "London", country: "UK", lat: 51.52, lng: 0.07, capacity: 3500, level: "tertiary", pop_served: 3900000, year: 1864 },
+        { name: "Crossness STW", city: "London", country: "UK", lat: 51.50, lng: 0.12, capacity: 2400, level: "tertiary", pop_served: 2000000, year: 1865 },
+        { name: "Seine Aval", city: "Paris", country: "France", lat: 48.97, lng: 1.96, capacity: 2500, level: "tertiary", pop_served: 6000000, year: 1940 },
+        { name: "Ruhleben WWTP", city: "Berlin", country: "Germany", lat: 52.53, lng: 13.23, capacity: 600, level: "tertiary", pop_served: 1400000, year: 1963 },
+        { name: "Czajka WWTP", city: "Warsaw", country: "Poland", lat: 52.31, lng: 20.97, capacity: 435, level: "tertiary", pop_served: 2100000, year: 1991 },
+        { name: "Psyttalia WWTP", city: "Athens", country: "Greece", lat: 37.95, lng: 23.59, capacity: 1000, level: "secondary", pop_served: 4500000, year: 1994 },
+        { name: "Viikinmäki WWTP", city: "Helsinki", country: "Finland", lat: 60.22, lng: 25.01, capacity: 280, level: "tertiary", pop_served: 860000, year: 1994 },
+        { name: "Henriksdal WWTP", city: "Stockholm", country: "Sweden", lat: 59.31, lng: 18.10, capacity: 450, level: "tertiary", pop_served: 900000, year: 1941 },
+        { name: "Nosedo WWTP", city: "Milan", country: "Italy", lat: 45.42, lng: 9.23, capacity: 580, level: "tertiary", pop_served: 1250000, year: 2003 },
+        { name: "Depurbaix", city: "Barcelona", country: "Spain", lat: 41.31, lng: 2.10, capacity: 420, level: "tertiary", pop_served: 2000000, year: 2006 },
+
+        // Asia
+        { name: "Sunamachi WRP", city: "Tokyo", country: "Japan", lat: 35.65, lng: 139.83, capacity: 3200, level: "tertiary", pop_served: 4800000, year: 1966 },
+        { name: "Shingashi WRC", city: "Tokyo", country: "Japan", lat: 35.78, lng: 139.64, capacity: 2100, level: "tertiary", pop_served: 3200000, year: 1975 },
+        { name: "Bai Long Gang", city: "Shanghai", country: "China", lat: 31.38, lng: 121.56, capacity: 2400, level: "secondary", pop_served: 5500000, year: 2003 },
+        { name: "Gaobeidian WWTP", city: "Beijing", country: "China", lat: 39.87, lng: 116.54, capacity: 2800, level: "secondary", pop_served: 5400000, year: 1993 },
+        { name: "Changi WRP", city: "Singapore", country: "Singapore", lat: 1.35, lng: 104.00, capacity: 900, level: "tertiary", pop_served: 5800000, year: 2008 },
+        { name: "Worli WWTP", city: "Mumbai", country: "India", lat: 19.00, lng: 72.82, capacity: 900, level: "primary", pop_served: 3000000, year: 1989 },
+        { name: "Okhla STP", city: "Delhi", country: "India", lat: 28.55, lng: 77.27, capacity: 636, level: "primary", pop_served: 4200000, year: 2002 },
+        { name: "Jebel Ali STP", city: "Dubai", country: "UAE", lat: 25.01, lng: 55.06, capacity: 375, level: "tertiary", pop_served: 2000000, year: 2010 },
+        { name: "Sindh Treatment", city: "Karachi", country: "Pakistan", lat: 24.85, lng: 67.00, capacity: 550, level: "primary", pop_served: 6000000, year: 2000 },
+        { name: "Bang Sue ETP", city: "Bangkok", country: "Thailand", lat: 13.83, lng: 100.53, capacity: 350, level: "secondary", pop_served: 1800000, year: 1999 },
+
+        // South America
+        { name: "Atotonilco WWTP", city: "Mexico City", country: "Mexico", lat: 20.00, lng: -98.92, capacity: 3500, level: "secondary", pop_served: 10800000, year: 2017 },
+        { name: "Renca Mapocho", city: "Santiago", country: "Chile", lat: -33.39, lng: -70.73, capacity: 800, level: "tertiary", pop_served: 3300000, year: 2001 },
+        { name: "Salitre PTAR", city: "Bogota", country: "Colombia", lat: 4.72, lng: -74.10, capacity: 640, level: "secondary", pop_served: 3500000, year: 2000 },
+        { name: "Alegria WWTP", city: "Rio de Janeiro", country: "Brazil", lat: -22.87, lng: -43.20, capacity: 500, level: "secondary", pop_served: 2000000, year: 2004 },
+        { name: "Taboada PTAR", city: "Lima", country: "Peru", lat: -12.01, lng: -77.13, capacity: 700, level: "primary", pop_served: 4900000, year: 2013 },
+
+        // Africa
+        { name: "Northern Works", city: "Johannesburg", country: "South Africa", lat: -26.10, lng: 28.07, capacity: 360, level: "secondary", pop_served: 2400000, year: 1962 },
+        { name: "Gabal El-Asfar", city: "Cairo", country: "Egypt", lat: 30.21, lng: 31.42, capacity: 2500, level: "secondary", pop_served: 12000000, year: 1990 },
+        { name: "Cambérène STP", city: "Dakar", country: "Senegal", lat: 14.75, lng: -17.42, capacity: 200, level: "primary", pop_served: 1500000, year: 2006 },
+        { name: "Dandora WWTP", city: "Nairobi", country: "Kenya", lat: -1.24, lng: 36.90, capacity: 120, level: "primary", pop_served: 1000000, year: 1978 },
+        { name: "Marrakech STEP", city: "Marrakech", country: "Morocco", lat: 31.60, lng: -8.03, capacity: 150, level: "secondary", pop_served: 1200000, year: 2010 },
+
+        // Oceania
+        { name: "Western Treatment", city: "Melbourne", country: "Australia", lat: -37.87, lng: 144.62, capacity: 520, level: "tertiary", pop_served: 1700000, year: 1897 },
+        { name: "Bondi WWTP", city: "Sydney", country: "Australia", lat: -33.89, lng: 151.27, capacity: 460, level: "tertiary", pop_served: 1200000, year: 1997 },
+        { name: "Mangere WWTP", city: "Auckland", country: "New Zealand", lat: -36.96, lng: 174.78, capacity: 310, level: "tertiary", pop_served: 980000, year: 2003 },
+    ];
+
+    // ============================================================
+    // DATA: Sewer Trunk Line Connections
+    // ============================================================
+    const trunkLines = [
+        // Within cities - major interceptor sewers
+        { from: "Chicago", to: "Milwaukee", fLat: 41.82, fLng: -87.73, tLat: 43.02, tLng: -87.89, type: "interceptor", capacity: 2100 },
+        { from: "New York", to: "Philadelphia", fLat: 40.73, fLng: -73.94, tLat: 39.90, tLng: -75.22, type: "trunk", capacity: 1600 },
+        { from: "London Beckton", to: "London Crossness", fLat: 51.52, fLng: 0.07, tLat: 51.50, tLng: 0.12, type: "interceptor", capacity: 3800 },
+        { from: "Tokyo Sunamachi", to: "Tokyo Shingashi", fLat: 35.65, fLng: 139.83, tLat: 35.78, tLng: 139.64, type: "interceptor", capacity: 4200 },
+        { from: "Paris", to: "Brussels", fLat: 48.97, fLng: 1.96, tLat: 50.85, tLng: 4.35, type: "trunk", capacity: 400 },
+        { from: "Berlin", to: "Warsaw", fLat: 52.53, fLng: 13.23, tLat: 52.31, tLng: 20.97, type: "trunk", capacity: 300 },
+        { from: "Beijing", to: "Shanghai", fLat: 39.87, fLng: 116.54, tLat: 31.38, tLng: 121.56, type: "trunk", capacity: 1800 },
+        { from: "Delhi", to: "Mumbai", fLat: 28.55, fLng: 77.27, tLat: 19.00, tLng: 72.82, type: "trunk", capacity: 600 },
+        { from: "Melbourne", to: "Sydney", fLat: -37.87, fLng: 144.62, tLat: -33.89, tLng: 151.27, type: "trunk", capacity: 450 },
+        { from: "Cairo", to: "Alexandria", fLat: 30.21, fLng: 31.42, tLat: 31.20, tLng: 29.92, type: "trunk", capacity: 800 },
+        { from: "Santiago", to: "Valparaiso", fLat: -33.39, fLng: -70.73, tLat: -33.05, tLng: -71.62, type: "discharge", capacity: 350 },
+        { from: "Toronto", to: "Hamilton", fLat: 43.65, fLng: -79.31, tLat: 43.25, tLng: -79.87, type: "interceptor", capacity: 700 },
+        { from: "Boston", to: "Providence", fLat: 42.35, fLng: -70.96, tLat: 41.82, tLng: -71.41, type: "trunk", capacity: 420 },
+        { from: "Stockholm", to: "Helsinki", fLat: 59.31, fLng: 18.10, tLat: 60.22, tLng: 25.01, type: "trunk", capacity: 250 },
+        { from: "Milan", to: "Barcelona", fLat: 45.42, fLng: 9.23, tLat: 41.31, tLng: 2.10, type: "trunk", capacity: 380 },
+        { from: "Singapore", to: "Bangkok", fLat: 1.35, fLng: 104.00, tLat: 13.83, tLng: 100.53, type: "trunk", capacity: 300 },
+        { from: "Dubai", to: "Karachi", fLat: 25.01, fLng: 55.06, tLat: 24.85, tLng: 67.00, type: "trunk", capacity: 200 },
+        { from: "Johannesburg", to: "Nairobi", fLat: -26.10, fLng: 28.07, tLat: -1.24, tLng: 36.90, type: "trunk", capacity: 150 },
+        { from: "Rio", to: "São Paulo", fLat: -22.87, fLng: -43.20, tLat: -23.55, tLng: -46.63, type: "trunk", capacity: 500 },
+        { from: "LA", to: "San Francisco", fLat: 33.92, fLng: -118.44, tLat: 37.77, tLng: -122.42, type: "trunk", capacity: 550 },
+        { from: "DC", to: "New York", fLat: 38.84, fLng: -77.02, tLat: 40.73, tLng: -73.94, type: "interceptor", capacity: 1200 },
+        { from: "Athens", to: "Istanbul", fLat: 37.95, fLng: 23.59, tLat: 41.01, tLng: 28.98, type: "trunk", capacity: 320 },
+        { from: "Lima", to: "Bogota", fLat: -12.01, fLng: -77.13, tLat: 4.72, tLng: -74.10, type: "trunk", capacity: 280 },
+        { from: "Dakar", to: "Marrakech", fLat: 14.75, fLng: -17.42, tLat: 31.60, tLng: -8.03, type: "discharge", capacity: 120 },
+        { from: "Auckland", to: "Sydney", fLat: -36.96, fLng: 174.78, tLat: -33.89, tLng: 151.27, type: "trunk", capacity: 200 },
+        { from: "Vancouver", to: "Seattle", fLat: 49.22, fLng: -123.21, tLat: 47.61, tLng: -122.33, type: "trunk", capacity: 400 },
+    ];
+
+    // Discharge points (untreated/overflow)
+    const dischargePoints = [
+        { name: "Ganges Outfall", lat: 22.57, lng: 88.36, city: "Kolkata", volume: 1400, type: "untreated" },
+        { name: "Citarum Outfall", lat: -6.73, lng: 107.60, city: "Bandung", volume: 900, type: "untreated" },
+        { name: "Thames Overflow", lat: 51.48, lng: -0.12, city: "London", volume: 200, type: "overflow" },
+        { name: "Buriganga Outfall", lat: 23.72, lng: 90.39, city: "Dhaka", volume: 1200, type: "untreated" },
+        { name: "Lagos Lagoon", lat: 6.43, lng: 3.42, city: "Lagos", volume: 800, type: "untreated" },
+        { name: "Yamuna Outfall", lat: 28.61, lng: 77.23, city: "Delhi", volume: 1100, type: "untreated" },
+        { name: "Tiete Overflow", lat: -23.53, lng: -46.63, city: "São Paulo", volume: 650, type: "overflow" },
+        { name: "Pasig Outfall", lat: 14.57, lng: 121.00, city: "Manila", volume: 750, type: "untreated" },
+        { name: "Riachuelo", lat: -34.64, lng: -58.40, city: "Buenos Aires", volume: 500, type: "untreated" },
+        { name: "Klang River", lat: 3.10, lng: 101.65, city: "Kuala Lumpur", volume: 350, type: "overflow" },
+        { name: "CSO Combined", lat: 40.68, lng: -74.00, city: "New York", volume: 300, type: "overflow" },
+        { name: "Nile Delta", lat: 31.40, lng: 30.50, city: "Nile Delta", volume: 600, type: "untreated" },
+    ];
+
+    // Heatmap data (sanitation coverage by region)
+    const heatmapData = [
+        // High coverage (Europe)
+        { lat: 48.85, lng: 2.35, weight: 0.92 }, { lat: 52.52, lng: 13.40, weight: 0.95 },
+        { lat: 51.51, lng: -0.13, weight: 0.94 }, { lat: 59.33, lng: 18.07, weight: 0.97 },
+        { lat: 60.17, lng: 24.94, weight: 0.96 }, { lat: 45.46, lng: 9.19, weight: 0.88 },
+        { lat: 41.39, lng: 2.17, weight: 0.90 }, { lat: 50.08, lng: 14.44, weight: 0.91 },
+        // High coverage (North America)
+        { lat: 40.71, lng: -74.01, weight: 0.89 }, { lat: 34.05, lng: -118.24, weight: 0.87 },
+        { lat: 41.88, lng: -87.63, weight: 0.90 }, { lat: 43.65, lng: -79.38, weight: 0.91 },
+        // Medium coverage (East Asia)
+        { lat: 35.68, lng: 139.69, weight: 0.93 }, { lat: 31.23, lng: 121.47, weight: 0.72 },
+        { lat: 39.90, lng: 116.40, weight: 0.70 }, { lat: 1.35, lng: 103.82, weight: 0.95 },
+        // Low coverage (South Asia)
+        { lat: 19.08, lng: 72.88, weight: 0.32 }, { lat: 28.61, lng: 77.21, weight: 0.35 },
+        { lat: 23.81, lng: 90.41, weight: 0.20 }, { lat: 24.86, lng: 67.01, weight: 0.25 },
+        // Very low (Sub-Saharan Africa)
+        { lat: 6.52, lng: 3.38, weight: 0.12 }, { lat: -1.29, lng: 36.82, weight: 0.22 },
+        { lat: 14.69, lng: -17.44, weight: 0.18 }, { lat: -4.32, lng: 15.31, weight: 0.08 },
+        { lat: 9.02, lng: 7.49, weight: 0.10 },
+        // Medium (South America)
+        { lat: -23.55, lng: -46.63, weight: 0.55 }, { lat: -22.91, lng: -43.17, weight: 0.48 },
+        { lat: -33.45, lng: -70.67, weight: 0.82 }, { lat: 4.71, lng: -74.07, weight: 0.50 },
+        { lat: -12.05, lng: -77.04, weight: 0.42 },
+    ];
+
+    // ============================================================
+    // GLOBE SETUP
+    // ============================================================
+    const colorByLevel = {
+        tertiary: '#38bd94',
+        secondary: '#3b82f6',
+        primary: '#f59e0b',
+    };
+
+    const lineColors = {
+        interceptor: ['rgba(56, 189, 148, 0.7)', 'rgba(56, 189, 148, 0.15)'],
+        trunk: ['rgba(59, 130, 246, 0.6)', 'rgba(59, 130, 246, 0.1)'],
+        discharge: ['rgba(245, 158, 11, 0.5)', 'rgba(239, 68, 68, 0.1)'],
+    };
+
+    let autoRotate = true;
+    let layers = { plants: true, lines: true, discharge: true, heatmap: false };
+
+    const globe = Globe()
+        .globeImageUrl('https://unpkg.com/three-globe@2.27.3/example/img/earth-night.jpg')
+        .bumpImageUrl('https://unpkg.com/three-globe@2.27.3/example/img/earth-topology.png')
+        .backgroundImageUrl('https://unpkg.com/three-globe@2.27.3/example/img/night-sky.png')
+        .atmosphereColor('#38bd94')
+        .atmosphereAltitude(0.2)
+        .width(window.innerWidth)
+        .height(window.innerHeight)
+
+        // Treatment Plants as Points
+        .pointsData(treatmentPlants)
+        .pointLat('lat')
+        .pointLng('lng')
+        .pointAltitude(d => Math.min(d.capacity / 8000, 0.15))
+        .pointRadius(d => Math.max(0.15, d.capacity / 4000))
+        .pointColor(d => colorByLevel[d.level] || '#38bd94')
+        .pointsMerge(false)
+        .pointLabel(d => '')
+        .onPointHover(handlePointHover)
+        .onPointClick(handlePointClick)
+
+        // Trunk Lines as Arcs
+        .arcsData(trunkLines)
+        .arcStartLat('fLat')
+        .arcStartLng('fLng')
+        .arcEndLat('tLat')
+        .arcEndLng('tLng')
+        .arcColor(d => lineColors[d.type] || lineColors.trunk)
+        .arcAltitude(d => d.type === 'interceptor' ? 0.02 : 0.06)
+        .arcStroke(d => Math.max(0.3, d.capacity / 2000))
+        .arcDashLength(0.5)
+        .arcDashGap(0.2)
+        .arcDashAnimateTime(() => Math.random() * 4000 + 2000)
+
+        // Discharge Points as Rings
+        .ringsData(dischargePoints)
+        .ringLat('lat')
+        .ringLng('lng')
+        .ringColor(() => t => `rgba(239, 68, 68, ${1 - t})`)
+        .ringMaxRadius(d => d.volume / 200)
+        .ringPropagationSpeed(1.5)
+        .ringRepeatPeriod(1400)
+
+        // Heatmap (hexbin)
+        .hexBinPointsData([])
+        .hexBinPointLat('lat')
+        .hexBinPointLng('lng')
+        .hexBinPointWeight('weight')
+        .hexBinResolution(3)
+        .hexAltitude(d => d.sumWeight * 0.02)
+        .hexTopColor(d => {
+            const w = d.sumWeight / d.points.length;
+            if (w > 0.8) return 'rgba(56, 189, 148, 0.6)';
+            if (w > 0.5) return 'rgba(59, 130, 246, 0.5)';
+            if (w > 0.3) return 'rgba(245, 158, 11, 0.4)';
+            return 'rgba(239, 68, 68, 0.4)';
+        })
+        .hexSideColor(d => {
+            const w = d.sumWeight / d.points.length;
+            if (w > 0.8) return 'rgba(56, 189, 148, 0.2)';
+            if (w > 0.5) return 'rgba(59, 130, 246, 0.15)';
+            if (w > 0.3) return 'rgba(245, 158, 11, 0.1)';
+            return 'rgba(239, 68, 68, 0.1)';
+        })
+        (document.getElementById('globe-container'));
+
+    // Camera position
+    globe.pointOfView({ lat: 30, lng: 0, altitude: 2.2 });
+
+    // Globe material
+    setTimeout(() => {
+        const globeMaterial = globe.globeMaterial();
+        if (globeMaterial) {
+            globeMaterial.bumpScale = 5;
+            globeMaterial.emissive = new THREE.Color(0x112211);
+            globeMaterial.emissiveIntensity = 0.05;
+        }
+    }, 100);
+
+    // Auto-rotation
+    const controls = globe.controls();
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.4;
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.1;
+
+    // THREE reference
+    const THREE = globe.scene().constructor.module || window.THREE;
+
+    // ============================================================
+    // ANIMATIONS & STATS
+    // ============================================================
+    function animateStats() {
+        const totalPlants = treatmentPlants.length;
+        const totalCapacity = (treatmentPlants.reduce((s, p) => s + p.capacity, 0) / 1000).toFixed(1);
+        const totalLines = trunkLines.length;
+        const coverage = 54;
+
+        animateNumber('stat-plants', 0, totalPlants, 1500);
+        animateNumber('stat-capacity', 0, parseFloat(totalCapacity), 1500, 1);
+        animateNumber('stat-connections', 0, totalLines, 1500);
+        animateCounter('stat-coverage', 0, coverage, 1500);
+    }
+
+    function animateNumber(id, start, end, duration, decimals = 0) {
+        const el = document.getElementById(id);
+        const startTime = performance.now();
+        function update(now) {
+            const elapsed = now - startTime;
+            const progress = Math.min(elapsed / duration, 1);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            const value = start + (end - start) * eased;
+            el.textContent = decimals > 0 ? value.toFixed(decimals) : Math.round(value);
+            if (progress < 1) requestAnimationFrame(update);
+        }
+        requestAnimationFrame(update);
+    }
+
+    function animateCounter(id, start, end, duration) {
+        const el = document.getElementById(id);
+        const startTime = performance.now();
+        function update(now) {
+            const elapsed = now - startTime;
+            const progress = Math.min(elapsed / duration, 1);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            el.textContent = Math.round(start + (end - start) * eased) + '%';
+            if (progress < 1) requestAnimationFrame(update);
+        }
+        requestAnimationFrame(update);
+    }
+
+    // ============================================================
+    // TOP FACILITIES LIST
+    // ============================================================
+    function renderTopFacilities() {
+        const sorted = [...treatmentPlants].sort((a, b) => b.capacity - a.capacity).slice(0, 8);
+        const container = document.getElementById('top-facilities');
+        container.innerHTML = sorted.map(f => `
+            <div class="facility-item" onclick="focusOnPlant(${f.lat}, ${f.lng}, '${f.name.replace(/'/g, "\\'")}')">
+                <div class="facility-info">
+                    <div class="facility-name">${f.name}</div>
+                    <div class="facility-location">${f.city}, ${f.country}</div>
+                </div>
+                <div class="facility-capacity">${(f.capacity / 1000).toFixed(1)}B L/d</div>
+            </div>
+        `).join('');
+    }
+
+    // ============================================================
+    // INTERACTIONS
+    // ============================================================
+    function handlePointHover(point, prevPoint) {
+        const tooltip = document.getElementById('tooltip');
+        if (point) {
+            document.getElementById('tt-name').textContent = point.name;
+            document.getElementById('tt-desc').innerHTML = `
+                ${point.city}, ${point.country}<br>
+                <span class="tt-stat">${point.capacity} ML/day</span> &middot; ${point.level} treatment<br>
+                Serving ${(point.pop_served / 1e6).toFixed(1)}M people
+            `;
+            tooltip.classList.add('visible');
+            document.addEventListener('mousemove', moveTooltip);
+        } else {
+            tooltip.classList.remove('visible');
+            document.removeEventListener('mousemove', moveTooltip);
+        }
+    }
+
+    function moveTooltip(e) {
+        const tooltip = document.getElementById('tooltip');
+        tooltip.style.left = (e.clientX + 16) + 'px';
+        tooltip.style.top = (e.clientY - 10) + 'px';
+    }
+
+    function handlePointClick(point) {
+        if (!point) return;
+        showInfoPanel(point);
+        globe.pointOfView({ lat: point.lat, lng: point.lng, altitude: 1.2 }, 1000);
+    }
+
+    function showInfoPanel(plant) {
+        const panel = document.getElementById('info-panel');
+        document.getElementById('info-name').textContent = plant.name;
+        document.getElementById('info-subtitle').textContent = `${plant.city}, ${plant.country}`;
+        document.getElementById('info-rows').innerHTML = `
+            <div class="info-row"><span class="label">Treatment Level</span><span class="value">${plant.level.charAt(0).toUpperCase() + plant.level.slice(1)}</span></div>
+            <div class="info-row"><span class="label">Capacity</span><span class="value">${plant.capacity.toLocaleString()} ML/day</span></div>
+            <div class="info-row"><span class="label">Population Served</span><span class="value">${(plant.pop_served / 1e6).toFixed(1)}M</span></div>
+            <div class="info-row"><span class="label">Established</span><span class="value">${plant.year}</span></div>
+            <div class="info-row"><span class="label">Coordinates</span><span class="value">${plant.lat.toFixed(2)}, ${plant.lng.toFixed(2)}</span></div>
+        `;
+        panel.classList.add('visible');
+    }
+
+    function closeInfoPanel() {
+        document.getElementById('info-panel').classList.remove('visible');
+    }
+
+    function focusOnPlant(lat, lng, name) {
+        globe.pointOfView({ lat, lng, altitude: 1.2 }, 1000);
+        const plant = treatmentPlants.find(p => p.name === name);
+        if (plant) showInfoPanel(plant);
+    }
+
+    // ============================================================
+    // LAYER TOGGLES
+    // ============================================================
+    function toggleLayer(el, layer) {
+        el.classList.toggle('active');
+        layers[layer] = !layers[layer];
+        updateLayers();
+    }
+
+    function updateLayers() {
+        globe.pointsData(layers.plants ? treatmentPlants : []);
+        globe.arcsData(layers.lines ? trunkLines : []);
+        globe.ringsData(layers.discharge ? dischargePoints : []);
+        globe.hexBinPointsData(layers.heatmap ? heatmapData : []);
+    }
+
+    function toggleRotation() {
+        autoRotate = !autoRotate;
+        controls.autoRotate = autoRotate;
+        document.getElementById('rotate-btn').classList.toggle('active', autoRotate);
+    }
+
+    function toggleAbout() {
+        const btn = document.getElementById('btn-about');
+        btn.classList.toggle('active');
+        // Could open a modal - for now just toggle
+        if (btn.classList.contains('active')) {
+            alert('Project Undertow\n\nAn interactive visualization mapping the world\'s sewage and wastewater treatment infrastructure.\n\nData represents major wastewater treatment plants, sewer trunk lines, and untreated discharge points across the globe.\n\nApprox. 4.2 billion people lack access to safely managed sanitation. This project aims to visualize the global state of sewage infrastructure.');
+            btn.classList.remove('active');
+        }
+    }
+
+    function toggleDataView() {
+        const btn = document.getElementById('btn-data');
+        btn.classList.toggle('active');
+        if (btn.classList.contains('active')) {
+            alert('Data Sources\n\n- WHO/UNICEF Joint Monitoring Programme (JMP)\n- UN-Water Global Analysis & Assessment of Sanitation (GLAAS)\n- World Bank Water & Sanitation Data\n- National wastewater treatment registries\n- Municipal utility reports\n\nNote: Facility locations and capacities are approximated for visualization purposes.');
+            btn.classList.remove('active');
+        }
+    }
+
+    // ============================================================
+    // RESIZE & INIT
+    // ============================================================
+    window.addEventListener('resize', () => {
+        globe.width(window.innerWidth).height(window.innerHeight);
+    });
+
+    // Loading complete
+    setTimeout(() => {
+        document.getElementById('loading').classList.add('hidden');
+        animateStats();
+        renderTopFacilities();
+    }, 2500);
+
+    </script>
+</body>
+</html>
